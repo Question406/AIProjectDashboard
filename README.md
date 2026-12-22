@@ -159,7 +159,8 @@ The full client setup and update paths are documented in the
 The steps below use the current source server and matching plugin. For a release
 install, see the [version-specific guide](docs/installation.md#option-2-install-a-stable-release).
 
-The browser board is read-only. The default connector can read the board.
+The browser board is read-only by default. The local Java server can enable
+[browser editing for project and task details](docs/installation.md#configuration).
 `create_project` and `create_tasks` require a
 [dedicated leader connection](docs/installation.md#authorize-project-and-task-creation).
 
@@ -267,7 +268,7 @@ flowchart LR
     Claude["Claude Code agents"] -->|claim / block / complete| MCP
     Codex["Codex agents"] -->|claim / block / complete| MCP
     MCP --> DB["H2 + Flyway"]
-    MCP --> REST["Read-only REST + SSE"]
+    MCP --> REST["REST + SSE"]
     REST --> UI["Offline Vue 3 dashboard"]
 ```
 

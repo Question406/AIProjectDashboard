@@ -10,7 +10,9 @@ const HISTORY_NOTE_PREFIXES = [
   ['report_implementation（未驗證聲明）：', 'levelTwo.historyProgressNote'],
   ['report_implementation（代理自測聲明）：', 'levelTwo.historyProgressNote'],
 ];
-const PROJECT_LIST_EVENTS = ['project.created', 'project.status_changed', 'tasks.created', 'task.updated', 'task.status_changed'];
+const PROJECT_LIST_EVENTS = [
+  'project.created', 'project.updated', 'project.status_changed', 'tasks.created', 'task.updated', 'task.status_changed',
+];
 const RAIL_FLASH_CLASS = {
   'TODO': 'flash-todo',
   'IN_PROGRESS': 'flash-progress',
@@ -116,6 +118,9 @@ async function fetchJson(url, options) {
     if (!res.ok) {
       const error = new Error(t('error.apiError', { status: res.status, url }));
       error.status = res.status;
+      if (res.status === 409 && options?.method === 'PATCH') {
+        error.edit = await res.json().catch(() => null);
+      }
       throw error;
     }
     if (typeof url === 'string' && url.split('?')[0] === '/api/projects'
@@ -510,10 +515,106 @@ const ProjectKnowledge = {
   `,
 };
 
+const MetadataEditor = {
+  props: ['kind', 'source', 'endpoint'],
+  emits: ['saved', 'cancel'],
+  data() {
+    const name = this.kind === 'project' ? this.source.name : this.source.title;
+    return {
+      original: { name, description: this.source.description, version: this.source.version },
+      name,
+      description: this.source.description ?? '',
+      saving: false,
+      error: '',
+      conflict: null,
+    };
+  },
+  computed: {
+    descriptionValue() {
+      return this.description === (this.original.description ?? '')
+        ? this.original.description : (this.description || null);
+    },
+    canSave() {
+      return !this.saving && !this.conflict && !!this.name.trim()
+        && (this.name.trim() !== this.original.name || this.descriptionValue !== this.original.description);
+    },
+  },
+  mounted() {
+    this.$refs.name.focus();
+  },
+  methods: {
+    cancel() {
+      if (!this.saving) this.$emit('cancel');
+    },
+    useLatestVersion() {
+      const latest = this.conflict;
+      if (this.name.trim() === this.original.name) this.name = latest.name;
+      if (this.descriptionValue === this.original.description) this.description = latest.description ?? '';
+      this.original = latest;
+      this.conflict = null;
+      this.$refs.name.focus();
+    },
+    async save() {
+      if (!this.canSave) return;
+      const request = { name: this.name.trim(), description: this.descriptionValue };
+      if (this.kind === 'project') {
+        request.expected = { name: this.original.name, description: this.original.description };
+      } else {
+        request.version = this.original.version;
+      }
+      this.saving = true;
+      this.error = '';
+      try {
+        const result = await fetchJson(this.endpoint, {
+          method: 'PATCH',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(request),
+        });
+        this.$emit('saved', result.latest);
+      } catch (error) {
+        if (error.edit?.latest) this.conflict = error.edit.latest;
+        else this.error = error.edit?.error === 'duplicate_name'
+          ? t('metadata.duplicateName') : t('metadata.saveFailed');
+      } finally {
+        this.saving = false;
+      }
+    },
+  },
+  template: `
+    <form class="metadata-editor" @submit.prevent="save" @keydown.esc.stop.prevent="cancel"
+      :aria-label="kind === 'project' ? t('metadata.editProject') : t('metadata.editTask')">
+      <label>
+        <span>{{ kind === 'project' ? t('metadata.projectName') : t('metadata.taskTitle') }}</span>
+        <input ref="name" v-model="name" :maxlength="kind === 'project' ? 200 : 300" :disabled="saving" required>
+      </label>
+      <label>
+        <span>{{ kind === 'project' ? t('metadata.projectDescription') : t('levelTwo.description') }}</span>
+        <textarea v-model="description" rows="5" :disabled="saving"></textarea>
+      </label>
+      <p v-if="error" class="metadata-error" role="alert">{{ error }}</p>
+      <div v-if="conflict" class="metadata-conflict">
+        <p role="alert">{{ conflict.editable ? t('metadata.conflict') : t('metadata.locked') }}</p>
+        <strong>{{ conflict.name }}</strong>
+        <p v-if="conflict.description" class="detail-description">{{ conflict.description }}</p>
+        <button v-if="conflict.editable" type="button" class="metadata-action" @click="useLatestVersion">
+          {{ t('metadata.useLatestVersion') }}
+        </button>
+      </div>
+      <div class="metadata-actions">
+        <button type="button" class="metadata-action" :disabled="saving" @click="cancel">{{ t('metadata.cancel') }}</button>
+        <button type="submit" class="metadata-action metadata-save" :disabled="!canSave">
+          {{ saving ? t('metadata.saving') : t('metadata.save') }}
+        </button>
+      </div>
+    </form>
+  `,
+};
+
 const LevelTwo = {
-  components: { ProjectKnowledge, StatusBar, GitExplorer },
+  components: { ProjectKnowledge, StatusBar, GitExplorer, MetadataEditor },
   props: ['projectId', 'projects', 'projectSummary'],
-  emits: ['back', 'jump'],
+  emits: ['back', 'jump', 'metadata-saved'],
   data() {
     const params = new URLSearchParams(window.location.search);
     return {
@@ -524,6 +625,8 @@ const LevelTwo = {
       detail: null,
       detailLoading: false,
       detailError: null,
+      editingProject: false,
+      editingTask: false,
       filters: {
         query: params.get('taskQuery') || '',
         category: params.get('taskCategory') || '',
@@ -548,6 +651,12 @@ const LevelTwo = {
     };
   },
   computed: {
+    canEditProject() {
+      return this.board?.metadataEditing === true && !this.projectArchived;
+    },
+    canEditTask() {
+      return this.canEditProject && ['TODO', 'BLOCKED'].includes(this.detail?.status);
+    },
     locale() {
       return i18nState.locale;
     },
@@ -705,7 +814,9 @@ const LevelTwo = {
     if (this.viewMode === 'dependencies') this.loadGraph();
     this._keyHandler = (e) => {
       if (e.key === 'Escape') {
-        if (this.detailTaskId !== null) this.closeDetail();
+        if (this.editingTask) this.finishTaskEdit();
+        else if (this.detailTaskId !== null) this.closeDetail();
+        else if (this.editingProject) this.finishProjectEdit();
         else if (!e.target.closest?.('input, select, textarea')) this.$emit('back');
       } else if (e.key === 'Tab' && this.detailTaskId !== null) {
         this.keepFocusInDrawer(e);
@@ -780,10 +891,29 @@ const LevelTwo = {
     'filters.claimable'() { this.syncFiltersToUrl(); },
   },
   methods: {
+    finishProjectEdit(latest) {
+      this.editingProject = false;
+      if (latest) {
+        this.board = { ...this.board, name: latest.name, description: latest.description };
+        this.loadBoard();
+        this.$emit('metadata-saved');
+      }
+      nextTick(() => this.$refs.editProject?.focus());
+    },
+    finishTaskEdit(latest) {
+      this.editingTask = false;
+      if (latest) {
+        this.detail = { ...this.detail, title: latest.name, description: latest.description, version: latest.version };
+        this.$emit('metadata-saved');
+      }
+      this.refreshTaskViews();
+      nextTick(() => (this.$refs.editTask || this.$refs.detailClose)?.focus());
+    },
     refreshTaskViews(statusChangedTaskIds) {
       this.loadBoard();
       if (this.graph || this.viewMode === 'dependencies') this.loadGraph();
-      if (this.detailTaskId !== null && (!statusChangedTaskIds || statusChangedTaskIds.some(id => this.isOpenDetailAffected(id)))) {
+      if (!this.editingTask && this.detailTaskId !== null
+          && (!statusChangedTaskIds || statusChangedTaskIds.some(id => this.isOpenDetailAffected(id)))) {
         this.loadDetail(this.detailTaskId, true);
       }
     },
@@ -910,6 +1040,7 @@ const LevelTwo = {
         window.history.pushState({ taskDrawer: true, taskId }, '');
       }
       this.detailTaskId = taskId;
+      this.editingTask = false;
       this.detail = null;
       this.detailError = null;
       document.body.classList.add('drawer-open');
@@ -951,6 +1082,7 @@ const LevelTwo = {
       this._detailController?.abort();
       const opener = this._detailOpener;
       this.detailTaskId = null;
+      this.editingTask = false;
       this.detail = null;
       this.detailError = null;
       this.detailLoading = false;
@@ -965,7 +1097,7 @@ const LevelTwo = {
       const panel = this.$refs.detailPanel;
       if (!panel) return;
       const focusable = Array.from(panel.querySelectorAll(
-        'button:not([disabled]), select:not([disabled]), a[href], summary, [tabindex]:not([tabindex="-1"])'
+        'button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), a[href], summary, [tabindex]:not([tabindex="-1"])'
       ));
       if (!focusable.length) return;
       const first = focusable[0];
@@ -1047,7 +1179,15 @@ const LevelTwo = {
       </div>
       <div class="board-header">
         <div class="board-heading">
-          <h2 class="page-title board-title" tabindex="-1">{{ board?.name || projectSummary?.name || t('levelTwo.viewKanban') }}</h2>
+          <div class="metadata-heading">
+            <h2 class="page-title board-title" tabindex="-1">{{ board?.name || projectSummary?.name || t('levelTwo.viewKanban') }}</h2>
+            <button v-if="canEditProject && !editingProject" ref="editProject" type="button" class="metadata-action"
+              @click="editingProject = true">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16-1 5 5-1L20 8l-4-4L4 16Zm10-10 4 4"></path></svg>
+              {{ t('metadata.editProject') }}
+            </button>
+          </div>
+          <p v-if="board?.description && !editingProject" class="detail-description project-description">{{ board.description }}</p>
           <span v-if="projectArchived" class="archive-badge">{{ t('levelTwo.archivedReadOnly') }}</span>
         </div>
         <div v-if="board" class="board-progress-summary">
@@ -1059,6 +1199,8 @@ const LevelTwo = {
           <span class="board-progress">{{ doneCount }}/{{ totalCount }}</span>
         </div>
       </div>
+      <metadata-editor v-if="editingProject" kind="project" :source="board"
+        :endpoint="'/api/projects/' + projectId + '/metadata'" @cancel="finishProjectEdit()" @saved="finishProjectEdit"></metadata-editor>
       <div v-if="board || error" class="board-actions">
         <div v-if="board" class="view-switch" role="group" :aria-label="t('levelTwo.viewSwitchLabel')">
           <button type="button" :aria-pressed="viewMode === 'kanban'" :class="{ selected: viewMode === 'kanban' }" @click="setViewMode('kanban')">
@@ -1243,7 +1385,18 @@ const LevelTwo = {
             <span class="detail-status" :class="'st-' + detail.status">{{ taskStatusLabel(detail.status) }}</span>
             <span class="detail-category">{{ systemLabel('taskCategory', detail.category) }}</span>
           </div>
-          <h2 :id="'task-detail-title-' + detail.id" class="detail-title">{{ detail.title }}</h2>
+          <div class="metadata-heading task-metadata-heading">
+            <h2 :id="'task-detail-title-' + detail.id" class="detail-title">{{ detail.title }}</h2>
+            <button v-if="canEditTask && !editingTask" ref="editTask" type="button" class="metadata-action"
+              @click="editingTask = true">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m4 16-1 5 5-1L20 8l-4-4L4 16Zm10-10 4 4"></path></svg>
+              {{ t('metadata.editTask') }}
+            </button>
+          </div>
+
+          <metadata-editor v-if="editingTask" :key="detail.id" kind="task" :source="detail"
+            :endpoint="'/api/projects/' + projectId + '/tasks/' + detail.id + '/metadata'"
+            @cancel="finishTaskEdit()" @saved="finishTaskEdit"></metadata-editor>
 
           <dl class="detail-meta">
             <div><dt>{{ t('levelTwo.assignee') }}</dt><dd>{{ detail.assignee ? '@' + detail.assignee : t('levelTwo.emptyValue') }}</dd></div>
@@ -1273,7 +1426,7 @@ const LevelTwo = {
             </div>
           </section>
 
-          <section class="detail-section">
+          <section v-if="!editingTask" class="detail-section">
             <h3>{{ t('levelTwo.description') }}</h3>
             <p v-if="detail.description" class="detail-description">{{ detail.description }}</p>
             <p v-else class="detail-empty">{{ t('levelTwo.noDescription') }}</p>

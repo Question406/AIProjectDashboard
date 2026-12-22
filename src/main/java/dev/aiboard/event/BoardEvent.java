@@ -49,6 +49,10 @@ public record BoardEvent(String type, Map<String, Object> payload) {
         return new BoardEvent("task.updated", payload);
     }
 
+    public static BoardEvent projectUpdated(Long projectId) {
+        return new BoardEvent("project.updated", Map.of("projectId", projectId));
+    }
+
     public static BoardEvent projectStatusChanged(Long projectId, String from, String to, String at) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("projectId", projectId);

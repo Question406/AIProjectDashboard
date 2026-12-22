@@ -20,6 +20,15 @@ public class ProjectService {
     }
 
     public ProjectCreationResult createProject(String name, String description) {
+        String trimmedName = validateName(name);
+        String normalizedName = Project.normalizeName(trimmedName);
+
+        return projectRepository.findByNormalizedName(normalizedName)
+                .map(existing -> new ProjectCreationResult(toDto(existing), true))
+                .orElseGet(() -> createNew(trimmedName, normalizedName, description));
+    }
+
+    static String validateName(String name) {
         if (name == null || name.isBlank()) {
             throw new IllegalArgumentException("專案名稱不可為空白");
         }
@@ -27,11 +36,7 @@ public class ProjectService {
         if (trimmedName.length() > 200) {
             throw new IllegalArgumentException("專案名稱不可超過 200 字");
         }
-        String normalizedName = Project.normalizeName(trimmedName);
-
-        return projectRepository.findByNormalizedName(normalizedName)
-                .map(existing -> new ProjectCreationResult(toDto(existing), true))
-                .orElseGet(() -> createNew(trimmedName, normalizedName, description));
+        return trimmedName;
     }
 
     private ProjectCreationResult createNew(String trimmedName, String normalizedName,

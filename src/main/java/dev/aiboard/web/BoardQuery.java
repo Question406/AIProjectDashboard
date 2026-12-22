@@ -21,7 +21,7 @@ public class BoardQuery {
         this.taskService = taskService;
     }
 
-    public BoardView getBoard(Long projectId) {
+    public BoardView getBoard(Long projectId, boolean metadataEditing) {
         ProjectService.ProjectDto project = projectService.getById(projectId);
         List<TaskService.TaskDto> tasks = taskService.listTasks(projectId, null);
 
@@ -41,13 +41,14 @@ public class BoardQuery {
                                     .toList()));
         }
 
-        return new BoardView(project.id(), project.name(), project.description(), project.status(), columns);
+        return new BoardView(project.id(), project.name(), project.description(), project.status(), columns, metadataEditing);
     }
 
     public record TaskCard(Long id, String title, String category, Integer sortOrder,
                            String assignee, List<Long> waitingFor) {
     }
 
-    public record BoardView(Long id, String name, String description, String status, Map<String, List<TaskCard>> columns) {
+    public record BoardView(Long id, String name, String description, String status, Map<String, List<TaskCard>> columns,
+                            boolean metadataEditing) {
     }
 }

@@ -76,6 +76,13 @@ public class Project {
         return updatedAt;
     }
 
+    void updateMetadata(String name, String description) {
+        this.name = name;
+        this.normalizedName = normalizeName(name);
+        this.description = description;
+        this.updatedAt = LocalDateTime.now();
+    }
+
     public void archive() {
         this.status = "ARCHIVED";
         this.updatedAt = LocalDateTime.now();

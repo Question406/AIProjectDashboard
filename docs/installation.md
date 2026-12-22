@@ -324,6 +324,13 @@ Common variables:
 | `BOARD_HOME_DIR` | `~/.ai-project-board` | Data, backups, logs, and PID root |
 | `BOARD_DB_URL` | derived from data root | H2 JDBC URL |
 | `BOARD_ALLOWED_HOSTS` | empty | Additional Host/Origin values; does not add authentication |
+| `BOARD_WEB_METADATA_EDIT` | `false` | Enable same-origin metadata editing on the loopback Java board |
+
+Set `BOARD_WEB_METADATA_EDIT=true` in the Java server's startup environment, then
+restart it. Open a project and select **Edit project** to change its name or
+description. Open a TODO or BLOCKED task and select **Edit task** to change its
+title or description. The endpoints accept writes from the board's own origin
+in local mode.
 
 Keep the Java server's `/mcp` on loopback. The management credential covers the
 [management tools](authorization-boundaries.md), while other calls still trust

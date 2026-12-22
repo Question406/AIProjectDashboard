@@ -129,7 +129,8 @@ url = "http://127.0.0.1:8080/mcp"
 以下步驟適用目前的原始碼版本與對應的 plugin。如果使用下載的發行版，請參考
 [對應版本的安裝說明](docs/installation.md#option-2-install-a-stable-release)。
 
-瀏覽器看板是唯讀的。預設 connector 可以讀取看板。`create_project` 和
+瀏覽器看板預設為唯讀。本機 Java 伺服器可以啟用[專案和任務資訊的網頁編輯](docs/installation.md#configuration)。
+`create_project` 和
 `create_tasks` 需要[設定 leader 專用連線](docs/installation.md#authorize-project-and-task-creation)。
 
 向已授權的 leader 說：

@@ -1,7 +1,7 @@
 # AI Project Board — R5 開發規則
 
 本 repo 是集中式專案看板：一個常駐 Spring Boot 行程在
-`http://127.0.0.1:8080/mcp` 提供 Streamable HTTP MCP，並提供唯讀 REST/SSE
+`http://127.0.0.1:8080/mcp` 提供 Streamable HTTP MCP，並提供 REST/SSE
 與零建置 Vue 3 前端（完全離線，執行檔與字型皆 vendor 進 repo）。一個服務管理
 所有專案；專案由使用者明示名稱，不做目錄或 git remote 自動偵測。監聽位址
 `BOARD_HOST` 預設 `127.0.0.1`，`/mcp` 有範圍有限的管理授權，不得改綁公開
@@ -12,7 +12,7 @@ Cloud）。
 
 - `mcp/` 只呼叫 Service，不注入 Repository，不放業務邏輯。
 - Service 不得出現 MCP 型別；Entity 不外洩到 MCP/web。
-- `web/` 僅可提供 GET；所有寫入只經 MCP。
+- 寫入預設經 MCP。以 `BOARD_WEB_METADATA_EDIT=true` 啟用本機同源中繼資料編輯時，`web/` 可更新專案名稱和說明，以及 TODO/BLOCKED 任務的標題和說明。
 - migration 使用標準 SQL、BIGINT 主鍵與 TIMESTAMP。
 - 設定值使用環境變數；正式 `:8080` 和預設資料庫不得拿來跑開發測試。
 

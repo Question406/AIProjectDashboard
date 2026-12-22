@@ -42,7 +42,7 @@ class BoardQueryTest {
                 .thenReturn(Map.of(14L, List.of(
                         taskDto(9L, projectId, "設定環境", "TODO", "INFRA", 0))));
 
-        BoardQuery.BoardView board = boardQuery.getBoard(projectId);
+        BoardQuery.BoardView board = boardQuery.getBoard(projectId, false);
 
         List<BoardQuery.TaskCard> todo = board.columns().get("TODO");
         assertThat(todo).extracting(BoardQuery.TaskCard::id).containsExactly(9L, 14L);
@@ -59,7 +59,7 @@ class BoardQueryTest {
                 taskDto(9L, projectId, "獨立任務", "TODO", "BACKEND", 0)));
         when(taskService.getUnfinishedPrerequisites(List.of(9L))).thenReturn(Map.of());
 
-        BoardQuery.BoardView board = boardQuery.getBoard(projectId);
+        BoardQuery.BoardView board = boardQuery.getBoard(projectId, false);
 
         assertThat(board.columns().get("TODO").getFirst().waitingFor()).isEmpty();
         assertThat(board.columns()).containsKeys("TODO", "IN_PROGRESS", "BLOCKED", "DONE");

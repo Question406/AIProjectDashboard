@@ -30,6 +30,9 @@ class BoardControllerTest {
     private BoardQuery boardQuery;
 
     @MockitoBean
+    private MetadataEditingAccess metadataEditing;
+
+    @MockitoBean
     private TaskService taskService;
 
     @MockitoBean
@@ -44,8 +47,8 @@ class BoardControllerTest {
                 "BLOCKED", List.of(),
                 "DONE", List.of()
         );
-        var board = new BoardQuery.BoardView(12L, "個人記帳 App", "描述", "ACTIVE", columns);
-        when(boardQuery.getBoard(12L)).thenReturn(board);
+        var board = new BoardQuery.BoardView(12L, "個人記帳 App", "描述", "ACTIVE", columns, false);
+        when(boardQuery.getBoard(12L, false)).thenReturn(board);
 
         mockMvc.perform(get("/api/projects/12/board"))
                 .andExpect(status().isOk())

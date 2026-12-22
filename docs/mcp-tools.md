@@ -2,8 +2,8 @@
 
 [Back to README](../README.md) · [繁體中文](../README.zh-TW.md)
 
-MCP is the only write surface. The browser UI and every REST endpoint are
-read-only.
+MCP handles project creation and task workflow. The local Java board also
+supports [opt-in browser editing for project and task details](installation.md#configuration).
 
 ## Planning and queries
 
