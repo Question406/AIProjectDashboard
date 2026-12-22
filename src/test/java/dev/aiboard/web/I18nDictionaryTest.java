@@ -19,7 +19,7 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * #145：Web UI zh-TW/en 國際化（#143）的伺服器端靜態回歸保護。
+ * #145：Web UI zh-CN/en 國際化（#143）的伺服器端靜態回歸保護。
  *
  * <p>背景：本 repo 前端零建置、無 npm/Vite（見 AGENTS.md），無法使用 Jest/Vitest
  * 直接載入 {@code i18n.js} 執行斷言；本機也未內建 GraalVM JS/Nashorn 引擎可供
@@ -43,7 +43,7 @@ class I18nDictionaryTest {
     private static final Path INDEX_HTML = Path.of("src/main/resources/static/index.html");
 
     private static String source;
-    private static Map<String, Object> zhTw;
+    private static Map<String, Object> zhCn;
     private static Map<String, Object> en;
     private static Set<String> supportedLocales;
 
@@ -52,9 +52,9 @@ class I18nDictionaryTest {
         source = Files.readString(I18N_JS);
         Map<String, Map<String, Object>> dictionaries = parseDictionaries(source);
         assertThat(dictionaries)
-                .as("i18n.js 應能解析出 dictionaries 物件，且至少含 zh-TW 與 en 兩個 locale")
-                .containsKeys("zh-TW", "en");
-        zhTw = dictionaries.get("zh-TW");
+                .as("i18n.js 應能解析出 dictionaries 物件，且至少含 zh-CN 與 en 兩個 locale")
+                .containsKeys("zh-CN", "en");
+        zhCn = dictionaries.get("zh-CN");
         en = dictionaries.get("en");
         supportedLocales = parseSupportedLocales(source);
     }
@@ -74,7 +74,7 @@ class I18nDictionaryTest {
         int end = matchBrace(js, braceStart);
 
         String body = js.substring(braceStart + 1, end);
-        // body 現在是兩個 locale 區塊："'zh-TW': { ... }, 'en': { ... },"
+        // body 現在是兩個 locale 區塊："'zh-CN': { ... }, 'en': { ... },"
         Map<String, Map<String, Object>> result = new LinkedHashMap<>();
         Matcher localeMatcher = Pattern.compile("'([\\w-]+)'\\s*:\\s*\\{").matcher(body);
         int cursor = 0;
@@ -96,8 +96,8 @@ class I18nDictionaryTest {
      * Map）。逐行掃描：
      *  - {@code key: {}  => 進入巢狀物件，遞迴解析到對應的收合大括號}
      *  - {@code key: 'value',} => 字串葉節點
-     * key 可能是裸識別字（app、title）或單引號字串（'zh-TW'、'en'，對應語言碼
-     * 當 key 使用的情況，例如 lang 區塊裡的 'zh-TW': '中文'）。
+     * key 可能是裸識別字（app、title）或單引號字串（'zh-CN'、'en'，對應語言碼
+     * 當 key 使用的情況，例如 lang 區塊裡的 'zh-CN': '中文'）。
      */
     private static void parseObjectBody(String body, Map<String, Object> out) {
         Pattern entry = Pattern.compile(
@@ -195,24 +195,24 @@ class I18nDictionaryTest {
     // ---- 測試 ----
 
     @Test
-    void supportedLocales_isExactlyZhTwAndEn() {
-        assertThat(supportedLocales).containsExactlyInAnyOrder("zh-TW", "en");
+    void supportedLocales_isExactlyZhCnAndEn() {
+        assertThat(supportedLocales).containsExactlyInAnyOrder("zh-CN", "en");
     }
 
     @Test
     void bothDictionaries_containAtLeastTheExpectedLeafKeyCount() {
-        Map<String, String> zhFlat = flatten(zhTw);
+        Map<String, String> zhFlat = flatten(zhCn);
         Map<String, String> enFlat = flatten(en);
         // #143/#145 的既有基準是 129 個 leaf key；用 >= 而非 == 避免未來新增合法
         // key 時測試變成假警報，真正的守門在下面的 parity 測試（兩本字典必須
         // 完全一致，不管總數是多少）。
-        assertThat(zhFlat.size()).as("zh-TW leaf key 數量").isGreaterThanOrEqualTo(129);
+        assertThat(zhFlat.size()).as("zh-CN leaf key 數量").isGreaterThanOrEqualTo(129);
         assertThat(enFlat.size()).as("en leaf key 數量").isGreaterThanOrEqualTo(129);
     }
 
     @Test
     void dictionaries_haveExactKeyParity_noMissingNoExtra() {
-        Set<String> zhKeys = flatten(zhTw).keySet();
+        Set<String> zhKeys = flatten(zhCn).keySet();
         Set<String> enKeys = flatten(en).keySet();
 
         Set<String> missingInEn = new TreeSet<>(zhKeys);
@@ -220,24 +220,24 @@ class I18nDictionaryTest {
         Set<String> missingInZh = new TreeSet<>(enKeys);
         missingInZh.removeAll(zhKeys);
 
-        assertThat(missingInEn).as("en 字典缺少的 key（zh-TW 有、en 沒有）").isEmpty();
-        assertThat(missingInZh).as("zh-TW 字典缺少的 key（en 有、zh-TW 沒有）").isEmpty();
+        assertThat(missingInEn).as("en 字典缺少的 key（zh-CN 有、en 沒有）").isEmpty();
+        assertThat(missingInZh).as("zh-CN 字典缺少的 key（en 有、zh-CN 沒有）").isEmpty();
     }
 
     @Test
     void everyLeafValue_isNonBlankString() {
-        Map<String, String> zhFlat = flatten(zhTw);
+        Map<String, String> zhFlat = flatten(zhCn);
         Map<String, String> enFlat = flatten(en);
 
         zhFlat.forEach((key, value) ->
-                assertThat(value).as("zh-TW[%s] 不得為空字串", key).isNotBlank());
+                assertThat(value).as("zh-CN[%s] 不得為空字串", key).isNotBlank());
         enFlat.forEach((key, value) ->
                 assertThat(value).as("en[%s] 不得為空字串", key).isNotBlank());
     }
 
     @Test
     void interpolationPlaceholders_matchExactlyBetweenLocales() {
-        Map<String, String> zhFlat = flatten(zhTw);
+        Map<String, String> zhFlat = flatten(zhCn);
         Map<String, String> enFlat = flatten(en);
 
         for (String key : zhFlat.keySet()) {
@@ -245,7 +245,7 @@ class I18nDictionaryTest {
             Set<String> zhPlaceholders = placeholders(zhFlat.get(key));
             Set<String> enPlaceholders = placeholders(enFlat.get(key));
             assertThat(enPlaceholders)
-                    .as("key '%s' 的插值 placeholder 應與 zh-TW 一致：zh-TW=%s, en=%s",
+                    .as("key '%s' 的插值 placeholder 應與 zh-CN 一致：zh-CN=%s, en=%s",
                             key, zhPlaceholders, enPlaceholders)
                     .isEqualTo(zhPlaceholders);
         }
@@ -253,10 +253,10 @@ class I18nDictionaryTest {
 
     /**
      * en 字典的值理論上不應該還殘留中文（代表忘了翻譯、複製貼上沒改）。
-     * 唯一已知例外是 {@code lang.zh-TW}：這個 key 的語意是「用哪種文字標示
-     * 『切換到中文』這個選項」，不管目前是哪個 locale 都應該顯示「中文」二字
+     * 唯一已知例外是 {@code lang.zh-CN}：這個 key 的語意是「用哪種文字標示
+     * 『切換到中文』這個選項」，不管目前是哪個 locale 都應該顯示「简体中文」
      * 本身（否則使用者看不懂語言切換按鈕在講什麼語言），因此兩本字典這個
-     * key 的 value 都刻意是「中文」，不是遺漏未翻譯。
+     * key 的 value 都刻意是「简体中文」，不是遺漏未翻譯。
      */
     @Test
     void enDictionary_hasNoUntranslatedChineseText_exceptKnownLanguageLabelException() {
@@ -265,7 +265,7 @@ class I18nDictionaryTest {
 
         Set<String> offenders = new TreeSet<>();
         enFlat.forEach((key, value) -> {
-            if (key.equals("lang.zh-TW")) return; // 唯一允許的例外，見上方 Javadoc
+            if (key.equals("lang.zh-CN")) return; // 唯一允許的例外，見上方 Javadoc
             if (cjk.matcher(value).find()) {
                 offenders.add(key + "=" + value);
             }
@@ -275,8 +275,8 @@ class I18nDictionaryTest {
 
     @Test
     void zhDictionary_langLabels_areHumanReadable() {
-        Map<String, String> zhFlat = flatten(zhTw);
-        assertThat(zhFlat.get("lang.zh-TW")).isEqualTo("中文");
+        Map<String, String> zhFlat = flatten(zhCn);
+        assertThat(zhFlat.get("lang.zh-CN")).isEqualTo("简体中文");
         assertThat(zhFlat.get("lang.en")).isEqualTo("English");
     }
 
@@ -284,12 +284,12 @@ class I18nDictionaryTest {
     void detectLocale_fallsBackToDefaultLocale_forUnsupportedOrMissingInput() {
         // 對應 i18n.js 的 detectLocale()：SUPPORTED_LOCALES 之外一律回退到
         // DEFAULT_LOCALE。這裡靜態驗證原始碼中 DEFAULT_LOCALE 常數確實是
-        // 'zh-TW'（實際的 fallback 邏輯需要在瀏覽器中執行才能端到端驗證，
+        // 'zh-CN'（實際的 fallback 邏輯需要在瀏覽器中執行才能端到端驗證，
         // 見 docs/frontend-regression-checklist.md 的「不支援 locale 的
         // fallback」一項與 scripts/frontend-regression 的 i18n 檢查）。
         Matcher m = Pattern.compile("DEFAULT_LOCALE\\s*=\\s*'([^']+)'").matcher(source);
         assertThat(m.find()).as("找不到 DEFAULT_LOCALE 常數").isTrue();
-        assertThat(m.group(1)).isEqualTo("zh-TW");
+        assertThat(m.group(1)).isEqualTo("zh-CN");
         assertThat(supportedLocales).contains(m.group(1));
     }
 
@@ -304,12 +304,9 @@ class I18nDictionaryTest {
     }
 
     @Test
-    void htmlLangMapping_coversBothSupportedLocales() {
-        Matcher m = Pattern.compile("HTML_LANG\\s*=\\s*\\{([^}]*)}", Pattern.DOTALL).matcher(source);
-        assertThat(m.find()).as("找不到 HTML_LANG 對照表").isTrue();
-        String body = m.group(1);
-        assertThat(body).contains("'zh-TW': 'zh-Hant-TW'");
-        assertThat(body).contains("'en': 'en'");
+    void htmlLang_usesTheActiveLocale() throws IOException {
+        assertThat(source).contains("document.documentElement.setAttribute('lang', locale)");
+        assertThat(Files.readString(INDEX_HTML)).contains("<html lang=\"zh-CN\">");
     }
 
     @Test
@@ -354,7 +351,7 @@ class I18nDictionaryTest {
 
     /**
      * 掃描 app.js 中所有 {@code t('...')} / {@code t("...")} 呼叫（含
-     * {@code this.t(...)}）引用的 key，確認每一個都存在於 zh-TW 字典中
+     * {@code this.t(...)}）引用的 key，確認每一個都存在於 zh-CN 字典中
      * （字典本身的 parity 已由另一測試保證 en 也會有）。避免呼叫端打錯
      * key 名稱、或字典改了 key 名稱但呼叫端沒同步更新，這類錯誤在瀏覽器
      * 中只會表現成 console.warn + `⚠key` 畫面文字，容易被忽略。
@@ -362,7 +359,7 @@ class I18nDictionaryTest {
     @Test
     void appJs_everyStaticTCallReferencesAnExistingKey() throws IOException {
         String appJs = Files.readString(APP_JS);
-        Map<String, String> zhFlat = flatten(zhTw);
+        Map<String, String> zhFlat = flatten(zhCn);
 
         Matcher m = Pattern.compile("\\bt\\(\\s*'([\\w.-]+)'").matcher(appJs);
         Set<String> checked = new TreeSet<>();
@@ -387,7 +384,7 @@ class I18nDictionaryTest {
     @Test
     void indexHtml_everyStaticTCallReferencesAnExistingKey() throws IOException {
         String html = Files.readString(INDEX_HTML);
-        Map<String, String> zhFlat = flatten(zhTw);
+        Map<String, String> zhFlat = flatten(zhCn);
 
         // 只比對字面值後面緊接著 ')' 或 ',' 的呼叫（純字面值 key），跳過
         // 'lang.' + code 這種字串串接（動態 key，非本測試比對範圍）。
@@ -414,11 +411,11 @@ class I18nDictionaryTest {
     @Test
     void indexHtml_dynamicLangSwitchKey_isCoveredForEverySupportedLocale() {
         assertThat(source_hasLangSwitchPattern()).as("index.html 應含 t('lang.' + code) 動態語言切換文案").isTrue();
-        Map<String, String> zhFlat = flatten(zhTw);
+        Map<String, String> zhFlat = flatten(zhCn);
         Map<String, String> enFlat = flatten(en);
         for (String code : supportedLocales) {
             String key = "lang." + code;
-            assertThat(zhFlat).as("zh-TW 缺少語言切換按鈕用的 key: %s", key).containsKey(key);
+            assertThat(zhFlat).as("zh-CN 缺少語言切換按鈕用的 key: %s", key).containsKey(key);
             assertThat(enFlat).as("en 缺少語言切換按鈕用的 key: %s", key).containsKey(key);
         }
     }
@@ -464,12 +461,8 @@ class I18nDictionaryTest {
     }
 
     @Test
-    void browserLanguageDetection_treatsOtherChineseVariantsAsZhTwFallback() {
-        // zh-CN / zh-Hans 等非 zh-TW/zh-Hant 中文變體應 fallback 到 zh-TW（即
-        // DEFAULT_LOCALE），不是「猜測」成 zh-TW 以外的東西。靜態驗證判斷式
-        // 的結構存在；實際跨變體輸入的行為由手動清單覆蓋。
-        assertThat(source).contains("lower.startsWith('zh')");
-        assertThat(source).contains("lower.includes('tw') || lower.includes('hant')");
+    void browserLanguageDetection_mapsChineseToSimplifiedChinese() {
+        assertThat(source).contains("if (lower === 'zh' || lower.startsWith('zh-')) return 'zh-CN';");
         assertThat(source).contains("return DEFAULT_LOCALE;");
     }
 }

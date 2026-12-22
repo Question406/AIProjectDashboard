@@ -188,7 +188,7 @@ resource conflicts. See [Agent roles](docs/agent-roles.md).
 - Filters for category, assignee, waiting prerequisites, and claimability.
 - Task history, structured blocker details, and completion evidence.
 - Optional desktop notifications when a task becomes blocked.
-- Live connection state and bilingual zh-TW/English UI.
+- Live connection state and a Simplified Chinese and English UI.
 
 ## Core MCP workflow
 
@@ -247,8 +247,8 @@ Read [SECURITY.md](SECURITY.md) and the
 - macOS/Linux release JARs require JDK 21; only the Windows x64 release bundle
   currently includes a Java runtime.
 - The agent-facing tool descriptions, role instructions, most backend errors, and
-  some reference documents remain Traditional Chinese. The web UI supports zh-TW
-  and English.
+  some reference documents remain Traditional Chinese. The web UI supports
+  Simplified Chinese and English.
 - Plugin updates have been validated in the Codex and Claude Desktop plugin
   pages. Clean first-time graphical installation still needs an independent
   external-user test; the CLI installation paths remain documented fallbacks.

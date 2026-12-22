@@ -63,7 +63,7 @@ or `data/board`; follow the isolation rules in `AGENTS.md`.
 
 - [ ] Review the project list, board, dependency graph, empty-state onboarding,
       task drawer, errors, confirmations, blockers, and completion evidence in both
-      English and Traditional Chinese.
+      English and Simplified Chinese.
 - [ ] Confirm longer English labels do not stretch buttons, badges, or columns.
 - [ ] Confirm blocker and notification fallback messages remain meaningful for
       free-form backend values.

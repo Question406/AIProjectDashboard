@@ -4,6 +4,12 @@ const { t, setLocale, state: i18nState, SUPPORTED_LOCALES } = window.__i18n;
 const STATUS_ORDER = ['TODO', 'IN_PROGRESS', 'BLOCKED', 'DONE'];
 const SEGMENT_ORDER = ['DONE', 'IN_PROGRESS', 'BLOCKED', 'TODO'];
 const PROJECT_STATUSES = ['ACTIVE', 'ARCHIVED', 'ALL'];
+const HISTORY_NOTE_PREFIXES = [
+  ['認領者：', 'levelTwo.historyClaimedNote'],
+  ['complete_task：', 'levelTwo.historyCompletedNote'],
+  ['report_implementation（未驗證聲明）：', 'levelTwo.historyProgressNote'],
+  ['report_implementation（代理自測聲明）：', 'levelTwo.historyProgressNote'],
+];
 const PROJECT_LIST_EVENTS = ['project.created', 'project.status_changed', 'tasks.created', 'task.updated', 'task.status_changed'];
 const RAIL_FLASH_CLASS = {
   'TODO': 'flash-todo',
@@ -997,13 +1003,15 @@ const LevelTwo = {
       const days = Math.floor(hours / 24);
       return this.t('duration.daysHours', { d: days, h: hours % 24 });
     },
+    systemLabel(group, code) {
+      const labels = this.t(group);
+      return Object.prototype.hasOwnProperty.call(labels, code) ? labels[code] : code;
+    },
+    statusCodeLabel(status) {
+      return this.locale === 'en' ? status : this.systemLabel('taskStatus', status);
+    },
     blockerReasonLabel(reason) {
-      if (!reason) return this.t('blockerReason.unknown');
-      const key = `blockerReason.${reason}`;
-      const label = this.t(key);
-      // t() 找不到 key 時回傳 ⚠key 提示；這裡 reason 是後端傳來的自由值,
-      // 找不到對應翻譯就照後端原字串顯示，而不是把警示符號露在畫面上。
-      return label.startsWith('⚠') ? reason : label;
+      return reason ? this.systemLabel('blockerReason', reason) : this.t('blockerReason.unknown');
     },
     visibleVerifications(evidence) {
       const items = evidence && Array.isArray(evidence.verifications)
@@ -1014,8 +1022,22 @@ const LevelTwo = {
         : items;
     },
     statusChange(entry) {
-      if (!entry.fromStatus) return this.t('levelTwo.createdAs', { status: entry.toStatus });
-      return `${entry.fromStatus} → ${entry.toStatus}`;
+      const to = this.statusCodeLabel(entry.toStatus);
+      if (!entry.fromStatus) return this.t('levelTwo.createdAs', { status: to });
+      return `${this.statusCodeLabel(entry.fromStatus)} → ${to}`;
+    },
+    historyNote(note) {
+      const blocker = /^BLOCKED（([A-Z_]+)）：(.*)$/s.exec(note);
+      if (blocker) {
+        return this.t('levelTwo.historyBlockedNote', {
+          reason: this.blockerReasonLabel(blocker[1]),
+          detail: blocker[2],
+        });
+      }
+      const match = HISTORY_NOTE_PREFIXES.find(([prefix]) => note.startsWith(prefix));
+      if (!match) return note;
+      const [prefix, key] = match;
+      return this.t(key, { detail: note.slice(prefix.length) });
     },
   },
   template: `
@@ -1062,7 +1084,7 @@ const LevelTwo = {
             </span>
           </label>
           <label class="filter-field filter-category"><span>{{ t('levelTwo.categoryLabel') }}</span>
-            <select v-model="filters.category"><option value="">{{ t('levelTwo.allCategories') }}</option><option v-for="category in categories" :key="category" :value="category">{{ category }}</option></select>
+            <select v-model="filters.category"><option value="">{{ t('levelTwo.allCategories') }}</option><option v-for="category in categories" :key="category" :value="category">{{ systemLabel('taskCategory', category) }}</option></select>
           </label>
           <div class="filter-buttons">
             <button type="button" class="advanced-trigger" aria-controls="task-advanced-filters" :aria-expanded="advancedOpen"
@@ -1109,7 +1131,7 @@ const LevelTwo = {
                 :aria-label="t('levelTwo.viewTaskAria', { id: task.id, title: task.title })"
               >
                 <span class="task-card-meta"><span class="task-id">#{{ task.id }}</span>
-                  <span v-if="task.category" class="task-category">{{ task.category }}</span>
+                  <span v-if="task.category" class="task-category">{{ systemLabel('taskCategory', task.category) }}</span>
                 </span>
                 <span class="task-title">{{ task.title }}</span>
                 <div
@@ -1140,7 +1162,7 @@ const LevelTwo = {
         <template v-else-if="graph && graphLayout">
           <div class="graph-category-filter" :aria-label="t('levelTwo.categoryFilterLabel')">
             <span>{{ t('levelTwo.categoryLabel') }}</span>
-            <button v-for="category in categories" :key="category" type="button" :aria-pressed="!graphHiddenCategories[category]" :class="{ selected: !graphHiddenCategories[category] }" @click="toggleGraphCategory(category)">{{ category }}</button>
+            <button v-for="category in categories" :key="category" type="button" :aria-pressed="!graphHiddenCategories[category]" :class="{ selected: !graphHiddenCategories[category] }" @click="toggleGraphCategory(category)">{{ systemLabel('taskCategory', category) }}</button>
             <button v-if="Object.keys(graphHiddenCategories).some(category => graphHiddenCategories[category])" type="button" class="graph-reset" @click="showAllGraphCategories">{{ t('levelTwo.showAllCategories') }}</button>
           </div>
           <p v-if="graphLayout.longestLength > 1" class="graph-chain">{{ t('levelTwo.longestChain', { chain: graphLayout.longestPath.map(id => '#' + id).join(' → ') }) }}</p>
@@ -1168,7 +1190,7 @@ const LevelTwo = {
               >
                 <span class="dependency-id">#{{ node.id }}</span>
                 <span class="dependency-title">{{ node.title }}</span>
-                <span class="dependency-meta">{{ node.category || t('blockerReason.unknown') }} · {{ taskStatusLabel(node.status) }}</span>
+                <span class="dependency-meta">{{ systemLabel('taskCategory', node.category) || t('blockerReason.unknown') }} · {{ taskStatusLabel(node.status) }}</span>
                 <span v-if="node.claimable" class="dependency-badge claimable-badge">{{ t('levelTwo.claimable') }}</span>
                 <span v-else-if="node.waitingFor.length" class="dependency-badge waiting-badge">{{ t('levelTwo.waitingFor', { ids: node.waitingFor.map(id => '#' + id).join('、') }) }}</span>
                 <span v-if="graphLayout.longestPath.includes(node.id)" class="dependency-badge longest-badge">{{ t('levelTwo.legendLongest') }}</span>
@@ -1219,7 +1241,7 @@ const LevelTwo = {
         <div v-else-if="detail" class="detail-content">
           <div class="detail-heading">
             <span class="detail-status" :class="'st-' + detail.status">{{ taskStatusLabel(detail.status) }}</span>
-            <span class="detail-category">{{ detail.category }}</span>
+            <span class="detail-category">{{ systemLabel('taskCategory', detail.category) }}</span>
           </div>
           <h2 :id="'task-detail-title-' + detail.id" class="detail-title">{{ detail.title }}</h2>
 
@@ -1245,7 +1267,7 @@ const LevelTwo = {
               <h4>{{ t('levelTwo.blockingTasks') }}</h4>
               <div class="related-list">
                 <button v-for="item in detail.currentBlocker.blockingTasks" :key="item.id" type="button" @click="openDetail(item.id, $event)">
-                  <span>#{{ item.id }} · {{ item.title }}</span><small :class="'st-text-' + item.status">{{ item.status }}</small>
+                  <span>#{{ item.id }} · {{ item.title }}</span><small :class="'st-text-' + item.status">{{ statusCodeLabel(item.status) }}</small>
                 </button>
               </div>
             </div>
@@ -1261,7 +1283,7 @@ const LevelTwo = {
             <h3>{{ t('levelTwo.prerequisites') }} <span>{{ detail.prerequisites.length }}</span></h3>
             <div v-if="detail.prerequisites.length" class="related-list">
               <button v-for="item in detail.prerequisites" :key="item.id" type="button" @click="openDetail(item.id, $event)">
-                <span>#{{ item.id }} · {{ item.title }}</span><small>{{ item.status }}</small>
+                <span>#{{ item.id }} · {{ item.title }}</span><small>{{ statusCodeLabel(item.status) }}</small>
               </button>
             </div>
             <p v-else class="detail-empty">{{ t('levelTwo.none') }}</p>
@@ -1271,7 +1293,7 @@ const LevelTwo = {
             <h3>{{ t('levelTwo.downstreamTasks') }} <span>{{ detail.downstreamTasks.length }}</span></h3>
             <div v-if="detail.downstreamTasks.length" class="related-list">
               <button v-for="item in detail.downstreamTasks" :key="item.id" type="button" @click="openDetail(item.id, $event)">
-                <span>#{{ item.id }} · {{ item.title }}</span><small>{{ item.status }}</small>
+                <span>#{{ item.id }} · {{ item.title }}</span><small>{{ statusCodeLabel(item.status) }}</small>
               </button>
             </div>
             <p v-else class="detail-empty">{{ t('levelTwo.none') }}</p>
@@ -1283,7 +1305,7 @@ const LevelTwo = {
             <div class="section-title-row">
               <h3>{{ detail.status === 'DONE' ? t('levelTwo.completionEvidence') : t('levelTwo.lastCompletionEvidence') }}</h3>
               <span class="evidence-badge" :class="detail.status === 'DONE' ? 'is-current' : 'is-historical'">
-                {{ detail.status === 'DONE' ? 'CURRENT' : 'HISTORICAL' }}
+                {{ t(detail.status === 'DONE' ? 'levelTwo.evidenceCurrent' : 'levelTwo.evidenceHistorical') }}
               </span>
             </div>
             <p>{{ t('levelTwo.verificationByAssignee') }}</p><p class="detail-description">{{ detail.completionEvidence.summary }}</p>
@@ -1302,7 +1324,7 @@ const LevelTwo = {
             <ul v-if="visibleVerifications(detail.completionEvidence).length" class="verification-list">
               <li v-for="item in visibleVerifications(detail.completionEvidence)" :key="item.id" :class="'verification-' + item.result">
                 <div class="verification-heading">
-                  <strong>{{ item.name }}</strong><span class="verification-badge">{{ item.result }}</span>
+                  <strong>{{ item.name }}</strong><span class="verification-badge">{{ systemLabel('verificationResult', item.result) }}</span>
                 </div>
                 <pre v-if="item.detail">{{ item.detail }}</pre>
               </li>
@@ -1316,10 +1338,10 @@ const LevelTwo = {
                 <time>{{ formatDate(entry.createdAt) }}</time>
                 <div class="history-heading">
                   <strong>{{ statusChange(entry) }}</strong>
-                  <span v-if="entry.toStatus === 'BLOCKED'" class="history-kind is-blocker">BLOCKER</span>
-                  <span v-else-if="entry.toStatus === 'DONE'" class="history-kind is-evidence">EVIDENCE</span>
+                  <span v-if="entry.toStatus === 'BLOCKED'" class="history-kind is-blocker">{{ t('levelTwo.historyBlocker') }}</span>
+                  <span v-else-if="entry.toStatus === 'DONE'" class="history-kind is-evidence">{{ t('levelTwo.historyEvidence') }}</span>
                 </div>
-                <p v-if="entry.note">{{ entry.note }}</p>
+                <p v-if="entry.note">{{ historyNote(entry.note) }}</p>
               </li>
             </ol>
             <p v-else class="detail-empty">{{ t('levelTwo.noHistory') }}</p>
