@@ -1,30 +1,11 @@
-// ---- i18n（#143） ----
-// 零建置環境下的最小國際化實作：不引入任何函式庫，純物件字典 + 字串插值。
-//
-// 設計取捨：
-//  - 兩份字典（zh-TW / en）結構完全對稱（同一組巢狀 key），方便 #145 用程式
-//    掃描做 key parity 檢查（缺 key、多 key、value 型別不一致）。
-//  - key 一律用「畫面區塊.語意」的巢狀物件，不用扁平字串串接，避免大檔案裡
-//    key 衝突或誤植。
-//  - t(key, params) 找不到 key 時，開發模式下會在 console.warn 並回傳
-//    `⚠key` 這種明顯可見的 raw key 標記，方便測試與人工抓漏；不會讓整頁
-//    炸掉。
-//  - 語言判斷優先序：localStorage 記住的使用者選擇 > 瀏覽器語言（
-//    navigator.languages 依序比對） > fallback 'zh-TW'。
-//  - 只支援 zh-TW 与 en 兩者；navigator.language 若是 zh-CN / zh-HK 等其他
-//    中文變體，一律視為未支援語言、fallback 到 zh-TW（不是「猜測」，是明確
-//    落在支援清單之外）。
-//  - html lang 屬性跟著切換，供螢幕閱讀器與瀏覽器功能（例如翻譯建議）使用。
+// Frontend translations for the zero-build Vue dashboard.
+// Keep the Traditional Chinese, Simplified Chinese, and English dictionaries in sync.
+// Saved language preferences take priority over the browser language.
 (function () {
   const STORAGE_KEY = 'board.locale';
-  const SUPPORTED_LOCALES = ['zh-TW', 'en'];
+  const SUPPORTED_LOCALES = ['zh-TW', 'zh-CN', 'en'];
   const DEFAULT_LOCALE = 'zh-TW';
-
-  // html lang 屬性的慣用值（zh-TW 用 BCP47 完整標籤，en 用短碼）。
-  const HTML_LANG = {
-    'zh-TW': 'zh-Hant-TW',
-    'en': 'en',
-  };
+  const HTML_LANG = { 'zh-TW': 'zh-Hant-TW', 'zh-CN': 'zh-CN', en: 'en' };
 
   const dictionaries = {
     'zh-TW': {
@@ -111,7 +92,8 @@
       },
       lang: {
         label: '語言',
-        'zh-TW': '中文',
+        'zh-TW': '繁體中文',
+        'zh-CN': '简体中文',
         'en': 'English',
       },
       relTime: {
@@ -135,6 +117,19 @@
         IN_PROGRESS: '進行中',
         BLOCKED: '已阻塞',
         DONE: '已完成',
+      },
+      taskCategory: {
+        BACKEND: '後端',
+        FRONTEND: '前端',
+        TEST: '測試',
+        INFRA: '基礎設施',
+        DOC: '文件',
+        OTHER: '其他',
+      },
+      verificationResult: {
+        PASSED: '通過',
+        FAILED: '未通過',
+        NOT_RUN: '未執行',
       },
       levelOne: {
         overview: '專案總覽',
@@ -243,9 +238,17 @@
         completedAt: 'COMPLETED AT',
         changedFiles: 'CHANGED FILES',
         commitOrPr: 'COMMIT / PR',
+        evidenceCurrent: '本次完成',
+        evidenceHistorical: '最近紀錄',
         fullHistory: '完整歷史',
         noHistory: '沒有歷史紀錄',
         createdAs: '建立為 {status}',
+        historyBlocker: '阻塞',
+        historyEvidence: '完成證據',
+        historyClaimedNote: '認領者：{detail}',
+        historyCompletedNote: '任務完成：{detail}',
+        historyProgressNote: '進度回報（待驗證）：{detail}',
+        historyBlockedNote: '阻塞原因（{reason}）：{detail}',
         assignee: '負責人',
         claimed: '認領時間',
         updated: '最後更新',
@@ -256,6 +259,7 @@
         DEPENDENCY: '等待任務',
         USER_INPUT: '等待使用者',
         TECHNICAL: '技術問題',
+        ENVIRONMENT: '環境問題',
         EXTERNAL: '外部因素',
         OTHER: '其他原因',
         unknown: '未分類',
@@ -265,6 +269,269 @@
         minutes: '{n} 分鐘',
         hoursMinutes: '{h} 小時 {m} 分鐘',
         daysHours: '{d} 天 {h} 小時',
+      },
+    },
+    'zh-CN': {
+      git: {
+        title: 'Git 变更',
+        loading: '正在加载 Git 提交记录…',
+        loadFailed: '无法加载 Git 提交记录，请稍后重试。',
+        unsupported: '查看 Git 变更需要在本地看板启用 Git。云端看板无法读取本地仓库。',
+        legacyRef: '历史完成记录',
+        legacyRefs: '历史完成记录（{count}）',
+        noRepositories: '这项任务还没有关联本地 Git 仓库。',
+        repository: '仓库',
+        repositoryMissing: '找不到此仓库。请检查仓库路径和磁盘是否已挂载。',
+        repositoryDenied: '此仓库不在服务器允许访问的范围内。',
+        repositoryUnsafe: '此仓库未通过本地读取检查。',
+        repositoryUnavailable: '暂时无法读取此仓库。',
+        source: '变更来源',
+        sources: { COMMIT: '指定提交', STAGED: '已暂存', WORKING: '工作区（未暂存）' },
+        commitHistory: '提交记录（{count}）',
+        sha: '提交哈希',
+        author: '作者',
+        authoredAt: '作者时间',
+        branch: '分支',
+        taskBranch: '任务分支',
+        branchMissing: '分支已不存在',
+        worktree: '工作树',
+        currentWorktree: '{label}（已登记目录）',
+        worktreeUnavailable: '无法读取此工作树。',
+        detached: '分离 HEAD',
+        noWorktrees: '没有可读取的工作树。',
+        noCommits: '这项任务在此仓库中还没有关联的提交。',
+        unverified: '本地仓库尚未验证这条提交，暂时无法显示差异。',
+        unverifiedOption: '{label}（未验证）',
+        unavailableOption: '{label}（无法读取）',
+        loadingDiff: '正在加载 Git 差异…',
+        diffFailed: '无法加载差异，请刷新或选择其他版本。',
+        busy: 'Git 暂时繁忙，请稍后刷新。',
+        refreshDiff: '刷新',
+        changedFiles: '变更文件（{count}）',
+        noChanges: '此来源没有已跟踪文件的变更。',
+        change: { added: '新增', deleted: '删除', renamed: '重命名', copied: '复制', modified: '修改', typeChanged: '类型变更' },
+        binary: '二进制',
+        binaryNoPatch: '二进制文件无法显示文本差异。',
+        noPatch: '此文件没有可显示的文本差异。',
+        additions: '新增 {count} 行',
+        deletions: '删除 {count} 行',
+        layout: '差异显示方式',
+        unified: '单栏',
+        split: '并排对比',
+        before: '修改前',
+        after: '修改后',
+        visibleLines: '已显示 {shown} / {total} 行',
+        moreLines: '显示更多',
+        truncated: '变更超出读取上限，当前仅显示可读取的部分。',
+        untracked: '未跟踪文件（{count}）',
+        untrackedNamesOnly: '未跟踪文件仅显示文件名。',
+      },
+      knowledge: {
+        title: '知识库', query: '搜索已发布的条目', placeholder: '输入关键词或标签', search: '搜索',
+        loading: '正在加载知识库…', noMatches: '没有匹配的条目，请试试其他关键词。', empty: '此项目还没有已发布的条目。',
+        results: '显示 {count} 条已发布的记录（最多 30 条）', by: '创建人 {name}', sourceTask: '来源任务 #{id}', commit: '提交 {ref}',
+        kind: { DECISION: '技术决策', CONVENTION: '项目约定', PITFALL: '注意事项', TROUBLESHOOTING: '问题排查' },
+      },
+      app: {
+        title: 'AI PROJECT BOARD',
+      },
+      conn: {
+        connected: '已连接',
+        reconnecting: '正在重连',
+        polling: '实时连接已断开，正在定期刷新',
+      },
+      notify: {
+        blocked: '受阻提醒已禁用',
+        on: '受阻提醒已开启',
+        off: '受阻提醒已关闭',
+        hintBlocked: '浏览器已禁用此网站的通知。请在地址栏旁的网站设置中允许通知。',
+        hintOn: '看板窗口在后台时，任务受阻会发送桌面通知。',
+        hintOff: '开启后，任务受阻时会收到桌面通知。',
+        titleWithTask: '任务受阻 · {title}',
+        titleWithId: '任务受阻 · 任务 #{id}',
+        bodyWithProject: '{project} · 任务 #{id}',
+        bodyWithProjectId: '项目 #{projectId} · 任务 #{id}',
+        unavailable: '无法发送桌面通知',
+      },
+      lang: {
+        label: '语言',
+        'zh-TW': '繁體中文',
+        'zh-CN': '简体中文',
+        'en': 'English',
+      },
+      relTime: {
+        justNow: '刚刚',
+        secondsAgo: '{n} 秒前',
+        minutesAgo: '{n} 分钟前',
+        hoursAgo: '{n} 小时前',
+        daysAgo: '{n} 天前',
+      },
+      error: {
+        apiError: '接口请求失败（{status}）· {url}',
+        apiTimeout: '看板响应超时，请稍后重试。',
+      },
+      projectStatus: {
+        ACTIVE: '活跃',
+        ARCHIVED: '已归档',
+        ALL: '全部',
+      },
+      taskStatus: {
+        TODO: '待办',
+        IN_PROGRESS: '进行中',
+        BLOCKED: '受阻',
+        DONE: '已完成',
+      },
+      taskCategory: {
+        BACKEND: '后端',
+        FRONTEND: '前端',
+        TEST: '测试',
+        INFRA: '基础设施',
+        DOC: '文档',
+        OTHER: '其他',
+      },
+      verificationResult: {
+        PASSED: '通过',
+        FAILED: '未通过',
+        NOT_RUN: '未运行',
+      },
+      levelOne: {
+        overview: '项目总览',
+        activeSummary: '活跃项目统计',
+        activeProjects: '活跃项目',
+        inProgressTasks: '进行中的任务',
+        blockedProjects: '有任务受阻的项目',
+        completedTasks: '已完成的任务',
+        projects: '项目列表',
+        resultCount: '{count} 个项目',
+        loadingProjects: '正在加载项目…',
+        completedCount: '已完成 {done} / {total}',
+        filterLabel: '项目筛选',
+        queryLabel: '项目名称前缀',
+        queryPlaceholder: '输入项目名称',
+        statusLabel: '状态',
+        statusGroupLabel: '项目状态',
+        blockedOnly: '仅看有阻塞的项目',
+        sortLabel: '排序',
+        sortUpdatedDesc: '最近更新',
+        sortName: '名称',
+        sortProgress: '完成进度',
+        clearFilters: '清除筛选',
+        onboardingLabel: '开始使用',
+        onboardingTitle: '还没有项目',
+        onboardingLead: '在 Codex 或 Claude Code 里通过 MCP 创建第一个项目和任务，即可在这里查看。',
+        step1Title: '连接看板',
+        step1Hint: '将 Codex 或 Claude Code 的 MCP 服务地址设为',
+        copy: '复制',
+        copied: '已复制',
+        copyManually: '请手动复制',
+        step2Title: '创建项目',
+        step2Hint: '在对话中说「创建一个叫 <项目名> 的项目」，助手会调用 create_project。',
+        step3Title: '添加任务',
+        step3Hint: '接着说「帮这个项目添加几项任务」，助手会调用 create_tasks。',
+        onboardingFoot: '创建后，看板会自动更新。',
+        noMatch: '没有符合条件的项目。',
+        blockedBadge: '有任务受阻',
+      },
+      levelTwo: {
+        verificationByAssignee: '验证结果由任务认领人提交。',
+        projectProgress: '项目进度',
+        statusNavigation: '按任务状态切换',
+        matchCount: '显示 {count} / {total} 项任务',
+        noMatchingTasks: '没有符合条件的任务。',
+        noMatchingInLane: '此状态下没有符合条件的任务。',
+        emptyLane: '暂无任务',
+        otherBlocked: '其他有任务受阻的项目',
+        loadingBoard: '正在加载看板…',
+        back: '← 项目总览',
+        archivedReadOnly: '已归档 · 只读',
+        viewSwitchLabel: '项目视图',
+        viewKanban: '看板',
+        viewDependencies: '依赖图',
+        noTasks: '此项目还没有任务。',
+        filterLabel: '任务筛选',
+        taskQueryLabel: '搜索任务',
+        taskQueryPlaceholder: '输入标题关键词或任务编号',
+        categoryLabel: '任务分类',
+        allCategories: '所有分类',
+        advancedTrigger: '高级筛选',
+        clearFilters: '清除筛选',
+        advancedFilterLabel: '高级任务筛选',
+        assigneeLabel: '认领人',
+        allAssignees: '所有认领人',
+        unassigned: '未认领',
+        waitingOnly: '等待前置任务',
+        claimableOnly: '可认领',
+        claimableHelp: '根据任务状态和前置任务是否完成来判断。认领时仍需遵守项目规则。',
+        viewTaskAria: '查看任务 #{id} · {title}',
+        waitingHint: '前置任务完成后才能认领',
+        waitingFor: '等待 {ids}',
+        dependencyViewLabel: '任务依赖图',
+        dependencyTitle: '依赖关系',
+        dependencyLead: '箭头从前置任务指向后续任务。',
+        expandFull: '展开完整依赖图（{count}）',
+        collapsePartial: '显示局部依赖',
+        loadingGraph: '正在加载依赖图…',
+        reload: '重新加载',
+        categoryFilterLabel: '按分类显示或隐藏任务',
+        showAllCategories: '显示全部',
+        longestChain: '最长依赖链 · {chain}',
+        partialScope: '当前显示可以推进的任务和直接依赖。可展开完整依赖图。',
+        noEdges: '此项目还没有设置任务依赖。',
+        noVisibleNodes: '当前筛选条件下没有可显示的任务。',
+        claimable: '可认领',
+        legendLabel: '依赖图图例',
+        legendWaiting: '等待前置任务',
+        legendLongest: '最长依赖链',
+        detailTaskLabel: '任务 #{id}',
+        closeDetail: '关闭任务详情',
+        loadingDetail: '正在加载任务详情',
+        description: '任务说明',
+        noDescription: '暂无说明',
+        currentBlocker: '当前阻塞原因',
+        blockedBy: '报告人',
+        blockedAt: '报告时间',
+        duration: '持续时间',
+        blockingTasks: '阻塞此任务的前置任务',
+        prerequisites: '前置任务',
+        none: '无',
+        downstreamTasks: '后续任务',
+        completionEvidence: '完成证据',
+        lastCompletionEvidence: '最近的验证记录',
+        completedBy: '完成人',
+        completedAt: '完成时间',
+        changedFiles: '变更文件',
+        commitOrPr: '提交或 PR',
+        evidenceCurrent: '本次完成',
+        evidenceHistorical: '最近记录',
+        fullHistory: '操作历史',
+        noHistory: '暂无操作记录',
+        createdAs: '新建为{status}',
+        historyBlocker: '阻塞',
+        historyEvidence: '完成证据',
+        historyClaimedNote: '认领人：{detail}',
+        historyCompletedNote: '任务完成：{detail}',
+        historyProgressNote: '进度汇报（待验证）：{detail}',
+        historyBlockedNote: '阻塞原因（{reason}）：{detail}',
+        assignee: '认领人',
+        claimed: '认领时间',
+        updated: '最后更新',
+        sort: '顺序',
+        emptyValue: '—',
+      },
+      blockerReason: {
+        DEPENDENCY: '等待前置任务',
+        USER_INPUT: '等待用户确认',
+        TECHNICAL: '技术问题',
+        ENVIRONMENT: '环境问题',
+        EXTERNAL: '外部因素',
+        OTHER: '其他原因',
+        unknown: '未分类',
+      },
+      duration: {
+        lessThanMinute: '不到 1 分钟',
+        minutes: '{n} 分钟',
+        hoursMinutes: '{h} 小时 {m} 分钟',
+        daysHours: '{d} 天 {h} 小时',
       },
     },
     'en': {
@@ -351,7 +618,8 @@
       },
       lang: {
         label: 'Language',
-        'zh-TW': '中文',
+        'zh-TW': '繁體中文',
+        'zh-CN': '简体中文',
         'en': 'English',
       },
       relTime: {
@@ -375,6 +643,19 @@
         IN_PROGRESS: 'In progress',
         BLOCKED: 'Blocked',
         DONE: 'Done',
+      },
+      taskCategory: {
+        BACKEND: 'BACKEND',
+        FRONTEND: 'FRONTEND',
+        TEST: 'TEST',
+        INFRA: 'INFRA',
+        DOC: 'DOC',
+        OTHER: 'OTHER',
+      },
+      verificationResult: {
+        PASSED: 'PASSED',
+        FAILED: 'FAILED',
+        NOT_RUN: 'NOT_RUN',
       },
       levelOne: {
         overview: 'Project overview',
@@ -483,9 +764,17 @@
         completedAt: 'COMPLETED AT',
         changedFiles: 'CHANGED FILES',
         commitOrPr: 'COMMIT / PR',
+        evidenceCurrent: 'CURRENT',
+        evidenceHistorical: 'HISTORICAL',
         fullHistory: 'Full history',
         noHistory: 'No history yet',
         createdAs: 'Created as {status}',
+        historyBlocker: 'BLOCKER',
+        historyEvidence: 'EVIDENCE',
+        historyClaimedNote: 'Claimed by: {detail}',
+        historyCompletedNote: 'Task completed: {detail}',
+        historyProgressNote: 'Progress report (pending verification): {detail}',
+        historyBlockedNote: 'Blocked ({reason}): {detail}',
         assignee: 'ASSIGNEE',
         claimed: 'CLAIMED',
         updated: 'UPDATED',
@@ -496,6 +785,7 @@
         DEPENDENCY: 'Waiting on task',
         USER_INPUT: 'Waiting on user',
         TECHNICAL: 'Technical issue',
+        ENVIRONMENT: 'Environment issue',
         EXTERNAL: 'External factor',
         OTHER: 'Other reason',
         unknown: 'Uncategorized',
@@ -512,7 +802,7 @@
   function detectLocale() {
     try {
       const stored = window.localStorage.getItem(STORAGE_KEY);
-      if (stored && SUPPORTED_LOCALES.includes(stored)) return stored;
+      if (SUPPORTED_LOCALES.includes(stored)) return stored;
     } catch (e) {
       // localStorage 不可用（例如部分隱私模式）時忽略，改看瀏覽器語言。
     }
@@ -523,14 +813,11 @@
 
     for (const raw of candidates) {
       if (!raw) continue;
-      const lower = raw.toLowerCase();
-      if (lower.startsWith('zh')) {
-        // zh-TW / zh-Hant(-*) 視為支援的正體中文；zh-CN、zh-Hans、zh 等其他
-        // 中文變體不強行對應，落回 DEFAULT_LOCALE（zh-TW），這本來就是預設值。
-        if (lower.includes('tw') || lower.includes('hant')) return 'zh-TW';
-        return DEFAULT_LOCALE;
+      const [language, scriptOrRegion] = raw.toLowerCase().split('-');
+      if (language === 'en') return 'en';
+      if (language === 'zh') {
+        return ['hans', 'cn', 'sg'].includes(scriptOrRegion) ? 'zh-CN' : 'zh-TW';
       }
-      if (lower.startsWith('en')) return 'en';
     }
     return DEFAULT_LOCALE;
   }
@@ -544,7 +831,7 @@
   }
 
   function applyHtmlLang(locale) {
-    document.documentElement.setAttribute('lang', HTML_LANG[locale] || locale);
+    document.documentElement.setAttribute('lang', HTML_LANG[locale]);
   }
 
   function resolvePath(dict, key) {

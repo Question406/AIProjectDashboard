@@ -203,83 +203,72 @@ async function checkNoCrossOriginRequests(session) {
 
 async function checkManualSwitchUpdatesHtmlLangAndPersists(session) {
   await session.setViewport(1440, 900);
-  await session.eval(`window.localStorage.removeItem('board.locale')`);
-  await session.navigate(`${baseUrl}/index.html`);
+  const page = `${baseUrl}/index.html`;
+  await session.navigate(page);
+  await session.send('Emulation.setUserAgentOverride', {
+    userAgent: await session.eval('navigator.userAgent'),
+    acceptLanguage: 'en-US',
+  });
+  await session.eval("localStorage.setItem('board.locale', 'zh-TW')");
+  await session.navigate(page);
+  const labels = await session.eval('Array.from(document.querySelectorAll(".lang-option"), button => button.textContent.trim())');
+  assert.deepEqual(labels, ['繁體中文', '简体中文', 'English']);
 
-  const initialLocale = await session.eval('window.__i18n.state.locale');
-  const other = initialLocale === 'en' ? 'zh-TW' : 'en';
-
-  await session.eval(`window.__i18n.setLocale(${JSON.stringify(other)})`);
-  const htmlLangAfterSwitch = await session.eval('document.documentElement.getAttribute("lang")');
-  const expectedLang = other === 'en' ? 'en' : 'zh-Hant-TW';
-  if (htmlLangAfterSwitch !== expectedLang) {
-    throw new Error(`切換到 ${other} 後 html lang 應為 ${expectedLang}，實際為 ${htmlLangAfterSwitch}`);
+  async function assertSelection(locale, label, lang, heading) {
+    await waitForPage(session, `document.querySelector('.lang-option[aria-pressed="true"]')?.textContent.trim() === ${JSON.stringify(label)}`);
+    assert.equal(await session.eval('window.__i18n.state.locale'), locale);
+    assert.equal(await session.eval("localStorage.getItem('board.locale')"), locale);
+    assert.equal(await session.eval('document.documentElement.lang'), lang);
+    assert.equal(await session.eval('document.querySelector(".page-title").textContent.trim()'), heading);
   }
 
-  const stored = await session.eval(`window.localStorage.getItem('board.locale')`);
-  if (stored !== other) {
-    throw new Error(`切換語言後 localStorage['board.locale'] 應為 ${other}，實際為 ${stored}`);
+  await assertSelection('zh-TW', '繁體中文', 'zh-Hant-TW', '專案總覽');
+
+  for (const [locale, label, lang, heading] of [
+    ['zh-CN', '简体中文', 'zh-CN', '项目总览'],
+    ['en', 'English', 'en', 'Project overview'],
+    ['zh-TW', '繁體中文', 'zh-Hant-TW', '專案總覽'],
+  ]) {
+    await session.eval(`Array.from(document.querySelectorAll('.lang-option')).find(button => button.textContent.trim() === ${JSON.stringify(label)}).click()`);
+    await assertSelection(locale, label, lang, heading);
+    await session.navigate(page);
+    await assertSelection(locale, label, lang, heading);
   }
 
-  // reload 後應保留剛才手動切換的語言（不是重新偵測瀏覽器語言）。
-  await session.navigate(`${baseUrl}/index.html`);
-  const localeAfterReload = await session.eval('window.__i18n.state.locale');
-  if (localeAfterReload !== other) {
-    throw new Error(`reload 後語言應保留為 ${other}，實際為 ${localeAfterReload}`);
-  }
-  const htmlLangAfterReload = await session.eval('document.documentElement.getAttribute("lang")');
-  if (htmlLangAfterReload !== expectedLang) {
-    throw new Error(`reload 後 html lang 應維持 ${expectedLang}，實際為 ${htmlLangAfterReload}`);
-  }
+  await session.eval("localStorage.removeItem('board.locale')");
 }
 
 async function checkUnsupportedStoredLocaleFallsBackToDefault(session) {
   await session.setViewport(1440, 900);
   await session.navigate(`${baseUrl}/index.html`);
-  // 讓儲存偏好與瀏覽器語言都不受支援，才會落到預設語系。
   await session.send('Emulation.setUserAgentOverride', {
     userAgent: await session.eval('navigator.userAgent'),
-    acceptLanguage: 'fr-FR,fr',
+    acceptLanguage: 'fr-FR',
   });
-  await session.eval(`window.localStorage.setItem('board.locale', 'fr-FR')`);
+  await session.eval("localStorage.setItem('board.locale', 'fr-FR')");
   await session.navigate(`${baseUrl}/index.html`);
-  const locale = await session.eval('window.__i18n.state.locale');
-  if (locale !== 'zh-TW') {
-    throw new Error(`不支援的 stored locale 'fr-FR' 應 fallback 到 zh-TW，實際為 ${locale}`);
-  }
-  const htmlLang = await session.eval('document.documentElement.getAttribute("lang")');
-  if (htmlLang !== 'zh-Hant-TW') {
-    throw new Error(`fallback 後 html lang 應為 zh-Hant-TW，實際為 ${htmlLang}`);
-  }
-  await session.eval(`window.localStorage.removeItem('board.locale')`);
+  assert.equal(await session.eval('window.__i18n.state.locale'), 'zh-TW');
+  assert.equal(await session.eval('document.documentElement.lang'), 'zh-Hant-TW');
+  await session.eval("localStorage.removeItem('board.locale')");
 }
 
 async function checkBrowserLanguageDetectionWithoutStoredPreference(session) {
   await session.setViewport(1440, 900);
-  await session.eval(`window.localStorage.removeItem('board.locale')`);
-  // Emulation.setUserAgentOverride 可覆寫 navigator.language(s)，不需要真的
-  // 改系統/瀏覽器語言設定即可驗證偵測邏輯。
-  await session.send('Emulation.setUserAgentOverride', {
-    userAgent: await session.eval('navigator.userAgent'),
-    acceptLanguage: 'en-US,en;q=0.9',
-  });
-  await session.navigate(`${baseUrl}/index.html`);
-  const locale = await session.eval('window.__i18n.state.locale');
-  if (locale !== 'en') {
-    throw new Error(`Accept-Language 為 en-US 且未存過偏好時應偵測為 en，實際為 ${locale}`);
+  await session.eval("localStorage.removeItem('board.locale')");
+  const userAgent = await session.eval('navigator.userAgent');
+  for (const [acceptLanguage, locale] of [
+    ['en-US', 'en'],
+    ['zh-TW', 'zh-TW'],
+    ['zh-HK', 'zh-TW'],
+    ['zh-Hant-CN', 'zh-TW'],
+    ['zh-CN', 'zh-CN'],
+    ['zh-SG', 'zh-CN'],
+    ['zh-Hans-HK', 'zh-CN'],
+  ]) {
+    await session.send('Emulation.setUserAgentOverride', { userAgent, acceptLanguage });
+    await session.navigate(`${baseUrl}/index.html`);
+    assert.equal(await session.eval('window.__i18n.state.locale'), locale, acceptLanguage);
   }
-
-  await session.send('Emulation.setUserAgentOverride', {
-    userAgent: await session.eval('navigator.userAgent'),
-    acceptLanguage: 'zh-CN,zh;q=0.9',
-  });
-  await session.eval(`window.localStorage.removeItem('board.locale')`);
-  await session.navigate(`${baseUrl}/index.html`);
-  const zhCnLocale = await session.eval('window.__i18n.state.locale');
-  if (zhCnLocale !== 'zh-TW') {
-    throw new Error(`zh-CN（非 zh-TW/zh-Hant 變體）應 fallback 到 zh-TW，實際為 ${zhCnLocale}`);
-  }
-  await session.eval(`window.localStorage.removeItem('board.locale')`);
 }
 
 async function checkNoRawKeyFallbackVisibleInRenderedDom(session) {
@@ -289,7 +278,7 @@ async function checkNoRawKeyFallbackVisibleInRenderedDom(session) {
   // （例如 blockerReason 的 key 是後端傳來的自由值組出來的，見 app.js
   // formatBlockerReason()）。
   await session.setViewport(1440, 900);
-  for (const locale of ['zh-TW', 'en']) {
+  for (const locale of ['zh-TW', 'zh-CN', 'en']) {
     await session.eval(`window.localStorage.setItem('board.locale', ${JSON.stringify(locale)})`);
     await session.navigate(`${baseUrl}/index.html`);
     await sleep(500);
@@ -674,7 +663,7 @@ async function checkKnowledgeBrowser(session) {
     await waitForPage(session, 'document.querySelector(".detail-description")?.textContent === "Original description"');
     await click('.detail-close');
     await waitForPage(session, 'document.activeElement.matches(".knowledge-source")');
-    for (const locale of ['en', 'zh-TW']) {
+    for (const locale of ['en', 'zh-TW', 'zh-CN']) {
       await session.eval(`window.__i18n.setLocale(${JSON.stringify(locale)})`);
       await waitForPage(session, 'document.querySelector(".knowledge-tab").textContent === window.__i18n.t("knowledge.title")');
       if (await session.eval('document.querySelector(".knowledge-view").textContent.includes("⚠")')) throw new Error('知識庫缺少翻譯');
@@ -947,8 +936,8 @@ async function main() {
     await check('專案看板不顯示已移除的 Git 流程面板，也不請求舊 API', () => checkRetiredWorkflowPanelIsAbsent(session));
     await check('i18n: 手動切換更新 html lang 並於 reload 後保留', () => checkManualSwitchUpdatesHtmlLangAndPersists(session));
     await check('i18n: 不支援的 stored locale fallback 到 zh-TW', () => checkUnsupportedStoredLocaleFallsBackToDefault(session));
-    await check('i18n: 無 stored 偏好時依瀏覽器語言偵測（含 zh-CN fallback）', () => checkBrowserLanguageDetectionWithoutStoredPreference(session));
-    await check('i18n: 兩語系渲染結果皆無 raw key fallback（⚠key）', () => checkNoRawKeyFallbackVisibleInRenderedDom(session));
+    await check('i18n: 無 stored 偏好時依瀏覽器語言偵測（含繁體與简体）', () => checkBrowserLanguageDetectionWithoutStoredPreference(session));
+    await check('i18n: 三種語言的渲染結果皆無 raw key fallback（⚠key）', () => checkNoRawKeyFallbackVisibleInRenderedDom(session));
     await check('i18n: 插值正確渲染、不殘留樣板字面值', () => checkInterpolationRendersActualValues(session));
   } finally {
     session.close();
