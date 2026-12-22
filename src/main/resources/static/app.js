@@ -1564,6 +1564,11 @@ const app = createApp({
     }, { flush: 'post' });
 
     const locale = computed(() => i18nState.locale);
+    const theme = ref(document.documentElement.dataset.theme);
+
+    function setTheme(option) {
+      theme.value = window.setBoardTheme(option);
+    }
 
     return {
       mainContent, currentProjectId, projects, projectsLoading, projectsError, selectedProject, selectProject, showProjectList,
@@ -1571,6 +1576,7 @@ const app = createApp({
       notifySupported, notifyPermission, notifyOn, notifyLabel, notifyHint,
       toggleBlockedNotifications,
       locale, setLocale, supportedLocales: SUPPORTED_LOCALES,
+      theme, setTheme,
     };
   },
 });

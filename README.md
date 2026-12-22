@@ -188,7 +188,7 @@ resource conflicts. See [Agent roles](docs/agent-roles.md).
 - Filters for category, assignee, waiting prerequisites, and claimability.
 - Task history, structured blocker details, and completion evidence.
 - Optional desktop notifications when a task becomes blocked.
-- Live connection state and a Simplified Chinese and English UI.
+- Light and dark themes, live connection state, and a Simplified Chinese and English UI.
 
 ## Core MCP workflow
 

@@ -133,15 +133,13 @@
 .conn-dot.connected    { background: var(--st-done); }
 .conn-dot.reconnecting { background: var(--st-progress); }
 
-/* ---- 語言切換 ----
-   沿用 .filter-choice 的相連藥丸群組視覺語彙，與篩選列一致；擺在
-   header-tools 最左側，因為它影響整頁文案，優先度高於通知開關與連線狀態。 */
-.lang-switch {
+/* Shared language and theme controls. */
+.header-switch {
   display: flex;
   font-family: var(--font-data);
   font-size: 11px;
 }
-.lang-switch .lang-option {
+.header-switch button {
   min-height: 34px;
   padding: 6px 10px;
   border: 1px solid var(--line);
@@ -151,11 +149,11 @@
   font: 11px var(--font-data);
   border-radius: 0;
 }
-.lang-switch .lang-option:first-child { border-radius: 3px 0 0 3px; }
-.lang-switch .lang-option:last-child { border-radius: 0 3px 3px 0; }
-.lang-switch .lang-option + .lang-option { border-left: 0; }
-.lang-switch .lang-option.selected { color: var(--text); background: var(--line); }
-.lang-switch .lang-option:hover { color: var(--text); border-color: var(--muted); }
+.header-switch button:first-child { border-radius: 3px 0 0 3px; }
+.header-switch button:last-child { border-radius: 0 3px 3px 0; }
+.header-switch button + button { border-left: 0; }
+.header-switch button[aria-pressed="true"] { color: var(--text); background: var(--line); }
+.header-switch button:hover { color: var(--text); border-color: var(--muted); }
 
 .empty-state {
   color: var(--muted);
@@ -1134,7 +1132,7 @@ body.drawer-open { overflow: hidden; }
 @media (max-width: 700px) {
   .app-shell { width: calc(100% - 32px); }
   .app-header { padding: 12px 0; }
-  .lang-switch .lang-option, .notify-toggle { min-height: 44px; }
+  .header-switch button, .notify-toggle { min-height: 44px; }
   .page-heading { margin: 25px 0 17px; }
   .overview-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-bottom: 22px; }
   .overview-metric { padding: 12px; gap: 7px; }

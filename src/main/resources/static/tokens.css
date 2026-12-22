@@ -24,6 +24,26 @@
   --font-data: 'IBM Plex Mono', monospace;
 }
 
+:root[data-theme="light"] {
+  color-scheme: light;
+  --ground:   #F4F6F9;
+  --surface:  #FFFFFF;
+  --line:     #C6D1DF;
+  --text:     #1B2636;
+  --muted:    #4E5C70;
+  --inset:    #E9EDF4;
+  --accent:   #51428D;
+  --accent-soft: #EEEAF8;
+  --accent-line: #9084B7;
+  --control-hover: #65748E;
+  --blocked-text: #A42739;
+
+  --st-todo:     #576989;
+  --st-progress: #854800;
+  --st-blocked:  #A3323E;
+  --st-done:     #146C53;
+}
+
 * {
   box-sizing: border-box;
 }
