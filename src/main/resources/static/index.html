@@ -4,9 +4,10 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>AI Project Board</title>
+  <script src="/theme.js"></script>
   <link rel="stylesheet" href="/fonts.css">
-  <link rel="stylesheet" href="/tokens.css">
-  <link rel="stylesheet" href="/layout.css">
+  <link rel="stylesheet" href="/tokens.css?v=3">
+  <link rel="stylesheet" href="/layout.css?v=3">
   <link rel="icon" type="image/png" href="/favicon.png">
 </head>
 <body>
@@ -16,7 +17,7 @@
       <header class="app-header">
         <h1 class="app-title"><span class="app-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>{{ t('app.title') }}</h1>
         <div class="header-tools">
-          <div class="lang-switch" role="group" :aria-label="t('lang.label')">
+          <div class="header-switch lang-switch" role="group" :aria-label="t('lang.label')">
             <button
               v-for="code in supportedLocales"
               :key="code"
@@ -26,6 +27,16 @@
               :aria-pressed="locale === code ? 'true' : 'false'"
               @click="setLocale(code)"
             >{{ t('lang.' + code) }}</button>
+          </div>
+          <div class="header-switch theme-switch" role="group" :aria-label="t('theme.label')">
+            <button
+              v-for="option in ['light', 'dark']"
+              :key="option"
+              type="button"
+              :value="option"
+              :aria-pressed="theme === option ? 'true' : 'false'"
+              @click="setTheme(option)"
+            >{{ t('theme.' + option) }}</button>
           </div>
           <button
             v-if="notifySupported"
@@ -70,9 +81,9 @@
   </div>
 
   <script src="/vendor/vue/vue.global.prod.js"></script>
-  <script src="/i18n.js"></script>
+  <script src="/i18n.js?v=3"></script>
   <script src="/live-updates.js"></script>
   <script src="/git-explorer.js"></script>
-  <script src="/app.js"></script>
+  <script src="/app.js?v=3"></script>
 </body>
 </html>

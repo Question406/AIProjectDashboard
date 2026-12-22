@@ -90,6 +90,11 @@
         bodyWithProjectId: '專案 #{projectId}　任務 #{id}',
         unavailable: '無法發送桌面通知',
       },
+      theme: {
+        label: '主題',
+        light: '淺色',
+        dark: '深色',
+      },
       lang: {
         label: '語言',
         'zh-TW': '繁體中文',
@@ -353,6 +358,11 @@
         bodyWithProjectId: '项目 #{projectId} · 任务 #{id}',
         unavailable: '无法发送桌面通知',
       },
+      theme: {
+        label: '主题',
+        light: '浅色',
+        dark: '深色',
+      },
       lang: {
         label: '语言',
         'zh-TW': '繁體中文',
@@ -615,6 +625,11 @@
         bodyWithProject: '{project}  Task #{id}',
         bodyWithProjectId: 'Project #{projectId}  Task #{id}',
         unavailable: 'Could not send desktop notification',
+      },
+      theme: {
+        label: 'Theme',
+        light: 'Light',
+        dark: 'Dark',
       },
       lang: {
         label: 'Language',

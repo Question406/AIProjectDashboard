@@ -63,6 +63,7 @@ The script prints PASS/FAIL for each check and exits non-zero on failure.
 | Dependency graph quality | - | - | Visual review |
 | Claimability of archived projects | Java MCP E2E and Workers service tests | `checkArchivedClaimability()` with isolated fixture | - |
 | i18n dictionary and placeholders | `I18nDictionaryTest` | - | Copy review |
+| Light/dark theme switching and persistence | - | `checkThemeSwitchPersists()` | - |
 | Language switching and persistence | - | `checkManualSwitchUpdatesHtmlLangAndPersists()` | - |
 | Unsupported locale fallback | - | `checkUnsupportedStoredLocaleFallsBackToDefault()` | - |
 | Browser-language detection | - | `checkBrowserLanguageDetectionWithoutStoredPreference()` | - |

@@ -271,6 +271,39 @@ async function checkBrowserLanguageDetectionWithoutStoredPreference(session) {
   }
 }
 
+async function checkThemeSwitchPersists(session) {
+  const page = `${baseUrl}/index.html`;
+  const themeButton = theme => `.theme-switch button[value="${theme}"]`;
+  const active = theme => `document.querySelector(${JSON.stringify(themeButton(theme))})?.getAttribute('aria-pressed') === 'true'`;
+  async function selectTheme(theme) {
+    await session.eval(`document.querySelector(${JSON.stringify(themeButton(theme))}).click()`);
+    await waitForPage(session, active(theme));
+    assert.equal(await session.eval('document.documentElement.dataset.theme'), theme);
+    assert.equal(await session.eval('getComputedStyle(document.documentElement).colorScheme'), theme);
+  }
+
+  await session.navigate(page);
+  await session.eval("localStorage.removeItem('board.theme')");
+  await session.navigate(page);
+  await waitForPage(session, active('dark'));
+  const darkBackground = await session.eval('getComputedStyle(document.body).backgroundColor');
+
+  await selectTheme('light');
+  const lightBackground = await session.eval('getComputedStyle(document.body).backgroundColor');
+  const channels = lightBackground.match(/\d+/g).map(Number);
+  assert.ok(channels.slice(0, 3).every(channel => channel >= 220), `Expected a light background, received ${lightBackground}`);
+  assert.notEqual(lightBackground, darkBackground);
+  assert.equal(await session.eval("localStorage.getItem('board.theme')"), 'light');
+
+  await session.navigate(page);
+  await waitForPage(session, active('light'));
+  assert.equal(await session.eval('getComputedStyle(document.body).backgroundColor'), lightBackground);
+
+  await selectTheme('dark');
+  assert.equal(await session.eval('getComputedStyle(document.body).backgroundColor'), darkBackground);
+  await session.eval("localStorage.removeItem('board.theme')");
+}
+
 async function checkNoRawKeyFallbackVisibleInRenderedDom(session) {
   // ⚠ 開頭的 raw key 標記若出現在實際渲染的畫面文字中，代表有 key 對不上
   // （字典缺 key，或呼叫端打錯 key）。JUnit 的靜態掃描已比對過所有「字面值」
@@ -937,6 +970,7 @@ async function main() {
     await check('i18n: 手動切換更新 html lang 並於 reload 後保留', () => checkManualSwitchUpdatesHtmlLangAndPersists(session));
     await check('i18n: 不支援的 stored locale fallback 到 zh-TW', () => checkUnsupportedStoredLocaleFallsBackToDefault(session));
     await check('i18n: 無 stored 偏好時依瀏覽器語言偵測（含繁體與简体）', () => checkBrowserLanguageDetectionWithoutStoredPreference(session));
+    await check('Light and dark themes persist after reload', () => checkThemeSwitchPersists(session));
     await check('i18n: 三種語言的渲染結果皆無 raw key fallback（⚠key）', () => checkNoRawKeyFallbackVisibleInRenderedDom(session));
     await check('i18n: 插值正確渲染、不殘留樣板字面值', () => checkInterpolationRendersActualValues(session));
   } finally {
