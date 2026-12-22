@@ -91,9 +91,8 @@
         unavailable: '無法發送桌面通知',
       },
       theme: {
-        label: '主題',
-        light: '淺色',
-        dark: '深色',
+        switchToLight: '切換到淺色主題',
+        switchToDark: '切換到深色主題',
       },
       lang: {
         label: '語言',
@@ -359,9 +358,8 @@
         unavailable: '无法发送桌面通知',
       },
       theme: {
-        label: '主题',
-        light: '浅色',
-        dark: '深色',
+        switchToLight: '切换到浅色主题',
+        switchToDark: '切换到深色主题',
       },
       lang: {
         label: '语言',
@@ -627,9 +625,8 @@
         unavailable: 'Could not send desktop notification',
       },
       theme: {
-        label: 'Theme',
-        light: 'Light',
-        dark: 'Dark',
+        switchToLight: 'Switch to light theme',
+        switchToDark: 'Switch to dark theme',
       },
       lang: {
         label: 'Language',

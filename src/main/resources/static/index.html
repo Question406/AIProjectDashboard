@@ -7,7 +7,7 @@
   <script src="/theme.js"></script>
   <link rel="stylesheet" href="/fonts.css">
   <link rel="stylesheet" href="/tokens.css?v=3">
-  <link rel="stylesheet" href="/layout.css?v=3">
+  <link rel="stylesheet" href="/layout.css?v=4">
   <link rel="icon" type="image/png" href="/favicon.png">
 </head>
 <body>
@@ -17,27 +17,52 @@
       <header class="app-header">
         <h1 class="app-title"><span class="app-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></span>{{ t('app.title') }}</h1>
         <div class="header-tools">
-          <div class="header-switch lang-switch" role="group" :aria-label="t('lang.label')">
-            <button
-              v-for="code in supportedLocales"
-              :key="code"
-              type="button"
-              class="lang-option"
-              :class="{ selected: locale === code }"
-              :aria-pressed="locale === code ? 'true' : 'false'"
-              @click="setLocale(code)"
-            >{{ t('lang.' + code) }}</button>
-          </div>
-          <div class="header-switch theme-switch" role="group" :aria-label="t('theme.label')">
-            <button
-              v-for="option in ['light', 'dark']"
-              :key="option"
-              type="button"
-              :value="option"
-              :aria-pressed="theme === option ? 'true' : 'false'"
-              @click="setTheme(option)"
-            >{{ t('theme.' + option) }}</button>
-          </div>
+          <details
+            ref="languagePicker"
+            class="language-picker"
+            @keydown.esc.stop="closeLanguagePicker(true)"
+            @focusout="onLanguageFocusOut"
+          >
+            <summary class="header-icon-button" :aria-label="t('lang.label')" :title="t('lang.label')">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="9"></circle>
+                <ellipse cx="12" cy="12" rx="4" ry="9"></ellipse>
+                <path d="M3 12h18"></path>
+              </svg>
+            </summary>
+            <div class="language-options" role="group" :aria-label="t('lang.label')">
+              <button
+                v-for="code in supportedLocales"
+                :key="code"
+                type="button"
+                class="lang-option"
+                :lang="code"
+                :aria-label="t('lang.' + code)"
+                :aria-pressed="locale === code"
+                @click="selectLocale(code)"
+              >
+                <span>{{ t('lang.' + code) }}</span>
+                <svg v-if="locale === code" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m5 12 4 4L19 6"></path>
+                </svg>
+              </button>
+            </div>
+          </details>
+          <button
+            type="button"
+            class="header-icon-button theme-toggle"
+            :aria-label="themeActionLabel"
+            :title="themeActionLabel"
+            @click="setTheme(theme === 'light' ? 'dark' : 'light')"
+          >
+            <svg v-if="theme === 'light'" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M20.8 14.3A9 9 0 0 1 9.7 3.2 9 9 0 1 0 20.8 14.3Z"></path>
+            </svg>
+            <svg v-else viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4m0-14.2-1.4 1.4M6.3 17.7l-1.4 1.4"></path>
+            </svg>
+          </button>
           <button
             v-if="notifySupported"
             type="button"
@@ -81,9 +106,9 @@
   </div>
 
   <script src="/vendor/vue/vue.global.prod.js"></script>
-  <script src="/i18n.js?v=3"></script>
+  <script src="/i18n.js?v=4"></script>
   <script src="/live-updates.js"></script>
   <script src="/git-explorer.js"></script>
-  <script src="/app.js?v=3"></script>
+  <script src="/app.js?v=4"></script>
 </body>
 </html>

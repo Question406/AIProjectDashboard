@@ -229,8 +229,12 @@ async function checkManualSwitchUpdatesHtmlLangAndPersists(session) {
     ['en', 'English', 'en', 'Project overview'],
     ['zh-TW', '繁體中文', 'zh-Hant-TW', '專案總覽'],
   ]) {
+    await session.eval("document.querySelector('.language-picker summary').click()");
+    assert.equal(await session.eval("document.querySelector('.language-picker').open"), true);
     await session.eval(`Array.from(document.querySelectorAll('.lang-option')).find(button => button.textContent.trim() === ${JSON.stringify(label)}).click()`);
     await assertSelection(locale, label, lang, heading);
+    assert.equal(await session.eval("document.querySelector('.language-picker').open"), false);
+    assert.equal(await session.eval("document.activeElement.matches('.language-picker summary')"), true);
     await session.navigate(page);
     await assertSelection(locale, label, lang, heading);
   }
@@ -273,10 +277,12 @@ async function checkBrowserLanguageDetectionWithoutStoredPreference(session) {
 
 async function checkThemeSwitchPersists(session) {
   const page = `${baseUrl}/index.html`;
-  const themeButton = theme => `.theme-switch button[value="${theme}"]`;
-  const active = theme => `document.querySelector(${JSON.stringify(themeButton(theme))})?.getAttribute('aria-pressed') === 'true'`;
+  const active = theme => {
+    const action = theme === 'light' ? 'theme.switchToDark' : 'theme.switchToLight';
+    return `document.querySelector('.theme-toggle')?.getAttribute('aria-label') === window.__i18n.t('${action}')`;
+  };
   async function selectTheme(theme) {
-    await session.eval(`document.querySelector(${JSON.stringify(themeButton(theme))}).click()`);
+    await session.eval("document.querySelector('.theme-toggle').click()");
     await waitForPage(session, active(theme));
     assert.equal(await session.eval('document.documentElement.dataset.theme'), theme);
     assert.equal(await session.eval('getComputedStyle(document.documentElement).colorScheme'), theme);

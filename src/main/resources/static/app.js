@@ -1533,6 +1533,36 @@ const app = createApp({
       if (notifySupported) notifyPermission.value = Notification.permission;
     };
 
+    const locale = computed(() => i18nState.locale);
+    const languagePicker = ref(null);
+    const theme = ref(document.documentElement.dataset.theme);
+    const themeActionLabel = computed(() => theme.value === 'light'
+      ? t('theme.switchToDark') : t('theme.switchToLight'));
+
+    function closeLanguagePicker(restoreFocus = false) {
+      const picker = languagePicker.value;
+      if (!picker?.open) return;
+      if (restoreFocus) picker.querySelector('summary').focus();
+      picker.open = false;
+    }
+
+    function selectLocale(code) {
+      setLocale(code);
+      closeLanguagePicker(true);
+    }
+
+    function onLanguageFocusOut(event) {
+      if (!event.currentTarget.contains(event.relatedTarget)) closeLanguagePicker();
+    }
+
+    function onOutsideLanguageClick(event) {
+      if (!languagePicker.value?.contains(event.target)) closeLanguagePicker();
+    }
+
+    function setTheme(option) {
+      theme.value = window.setBoardTheme(option);
+    }
+
     onMounted(() => {
       loadProjects();
       stopLiveUpdates = window.startBoardLiveUpdates({
@@ -1548,6 +1578,7 @@ const app = createApp({
       });
       window.addEventListener('popstate', syncProjectFromUrl);
       document.addEventListener('visibilitychange', syncNotifyPermission);
+      document.addEventListener('click', onOutsideLanguageClick);
     });
 
     onBeforeUnmount(() => {
@@ -1556,6 +1587,7 @@ const app = createApp({
       clearTimeout(railFlashTimer);
       window.removeEventListener('popstate', syncProjectFromUrl);
       document.removeEventListener('visibilitychange', syncNotifyPermission);
+      document.removeEventListener('click', onOutsideLanguageClick);
     });
 
     watch(currentProjectId, () => {
@@ -1563,20 +1595,13 @@ const app = createApp({
       mainContent.value?.querySelector('.page-title')?.focus({ preventScroll: true });
     }, { flush: 'post' });
 
-    const locale = computed(() => i18nState.locale);
-    const theme = ref(document.documentElement.dataset.theme);
-
-    function setTheme(option) {
-      theme.value = window.setBoardTheme(option);
-    }
-
     return {
       mainContent, currentProjectId, projects, projectsLoading, projectsError, selectedProject, selectProject, showProjectList,
       loadProjects, connectionState, railFlashClass,
       notifySupported, notifyPermission, notifyOn, notifyLabel, notifyHint,
       toggleBlockedNotifications,
-      locale, setLocale, supportedLocales: SUPPORTED_LOCALES,
-      theme, setTheme,
+      locale, languagePicker, selectLocale, closeLanguagePicker, onLanguageFocusOut, supportedLocales: SUPPORTED_LOCALES,
+      theme, themeActionLabel, setTheme,
     };
   },
 });
